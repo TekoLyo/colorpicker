@@ -99,7 +99,7 @@ main img{border-radius:40px!important}
 <h1>Sélecteur de couleurs</h1>
 <div style="text-align:center"><button type="button" id="nuabtn" aria-expanded="false" aria-controls="search" aria-label="Nuancier" title="Nuancier"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 3L10 13M8 13c-3 0-3 4-5 7 4 1 8 0 8-4a3 3 0 0 0-3-3z"/></svg></button> <button type="button" id="impbtn" aria-expanded="false" aria-controls="imp" aria-label="Importer une image ou une URL" title="Importer une image ou une URL"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></button></div>
 <div id="search" hidden>
-<div class="bar"><input type="search" id="q" list="noms" placeholder="Ex. : doré, bordeaux, turquoise" aria-label="Nom de la couleur" style="flex:1;min-width:0"><datalist id="noms"></datalist></div>
+<div class="bar"><input type="search" id="q" autocomplete="off" placeholder="Ex. : doré, bordeaux, turquoise" aria-label="Nom de la couleur" style="flex:1;min-width:0"><datalist id="noms"></datalist></div>
 <div id="named"></div>
 <div id="nuancier"></div>
 </div>
@@ -172,6 +172,7 @@ function palette(){
   const v=[1,2,3].map(i=>Math.round(o[i]/o[0])),h='#'+v.map(hx).join(''),e=document.createElement('button');
   const proche=closest(lab(h.slice(1))),exact=ALL.some(a=>'#'+a.h===h);
   e.innerHTML=`<i style="background:${h}"></i>${exact?`<span>${proche.nom}</span>`:`<em>${ALL.find(a=>'#'+a.h===h)?.nom||proche.nom}</em>`}<br>${h}`;
+  e.style.border='4px solid '+h;
   e.title=`${o[0]} pixels ÷ ${tot} × 100`;
   e.onclick=()=>{$('pos').textContent=`Palette : ${o[0]} ÷ ${tot} × 100 = ${n(o[0]/tot*100,2)} % ; moyennes R ${o[1]}÷${o[0]}, V ${o[2]}÷${o[0]}, B ${o[3]}÷${o[0]}`;show(...v)};
   return e}));
@@ -503,7 +504,7 @@ const REAL=Object.fromEntries('FFD700:Or,D4AF37:Or métallique,C0C0C0:Argent,A8A
 const ALL=NAMES.flatMap(([nom,l])=>l.split(',').map(h=>({base:nom,nom:REAL[h]||nom,h,lab:lab(h)})));
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 const closest=l=>ALL.reduce((m,o)=>dist(o.lab,l)<dist(m.lab,l)?o:m);
-function card(o){const e=document.createElement('button');e.style.width='150px';
+function card(o){const e=document.createElement('button');e.style.width='150px';e.style.border='4px solid #'+o.h;
  e.innerHTML=`<i style="display:block;height:56px;border-radius:4px;background:#${o.h}"></i>${o.nom}<br>#${o.h}`;
  e.onclick=()=>{location.hash='c-'+o.h};return e}
 function group(t,l){const d=document.createElement('div'),h=document.createElement('p');h.textContent=t;h.style.width='100%';
