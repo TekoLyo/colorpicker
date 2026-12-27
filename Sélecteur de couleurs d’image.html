@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sélecteur de couleurs d’image</title>
+<meta name="claude:search" content="Sélecteur de couleurs gratuit, sans inscription. On importe, colle ou indique l’adresse d’une image, puis on clique pour obtenir HEX, RGB, HSL, HSV et CMJN. Pipette et palette dominante sur fond gris neutre.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{--bg:#e9e9e9;--panel:#fff;--ink:#181818;--soft:#585858;--line:#c4c4c4;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#262626;--panel:#333;--ink:#f2f2f2;--soft:#bdbdbd;--line:#555;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#262626;--panel:#333;--ink:#f2f2f2;--soft:#bdbdbd;--line:#555;color-scheme:dark}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",Verdana,sans-serif}
+main{max-width:1000px;margin:auto;padding:20px 16px}
+h1{font-size:2rem;line-height:1.15;margin:0}h2{font-size:1.15rem;margin:24px 0 8px}
+p{margin:6px 0;color:var(--soft)}
+button,input,.file{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+button,.file{cursor:pointer}
+:focus-visible,.file:focus-within{outline:3px solid #2675ff;outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.bar input[type=url]{flex:1;min-width:200px}
+.file input{position:absolute;opacity:0;width:1px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:20px}
+#drop{border:2px dashed var(--line);border-radius:8px;padding:8px;text-align:center}
+canvas{max-width:100%;cursor:crosshair;display:block;margin:auto;touch-action:none}
+#sw{height:130px;border-radius:8px;border:1px solid var(--line)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:7px 0}
+.row b{width:52px}.row span{flex:1;overflow-wrap:anywhere}
+#pal{display:flex;flex-wrap:wrap;gap:8px}
+#pal button{width:104px;padding:4px;font-size:.85rem}
+#pal i{display:block;height:50px;border-radius:4px}
+#msg{min-height:1.5em;color:var(--ink)}
+#loupe{position:fixed;display:none;width:132px;height:132px;margin:0;max-width:none;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #000,0 4px 14px #0008;pointer-events:none;z-index:20}
+</style>
+</head>
+<body>
+<main>
+<h1>Sélecteur de couleurs</h1>
+<p>Gratuit, sans inscription. Votre image reste dans votre navigateur.</p>
+<div class="bar">
+<label class="file">Importer une image<input type="file" id="f" accept="image/*"></label>
+<input type="url" id="u" placeholder="Adresse (URL) de l’image" aria-label="Adresse de l’image">
+<button id="go">Charger l’URL</button>
+</div>
+<p id="msg" role="status">Vous pouvez aussi coller (Ctrl+V) ou glisser une image. Voici un exemple.</p>
+<div class="grid">
+<div>
+<div id="drop"><canvas id="c" aria-label="Image : cliquez pour prélever une couleur"></canvas></div>
+<h2>Palette dominante</h2>
+<div id="pal"></div>
+<p id="palinfo"></p>
+</div>
+<div>
+<div id="sw"></div>
+<p id="pos"></p>
+<div id="vals"></div>
+</div>
+</div>
+</main>
+<canvas id="loupe" width="132" height="132" aria-hidden="true"></canvas>
+<script>
+const $=id=>document.getElementById(id),c=$('c'),x=c.getContext('2d',{willReadFrequently:true});
+const n=(v,d=4)=>(+v.toFixed(d)).toString().replace('.',',');
+const hx=v=>v.toString(16).padStart(2,'0').toUpperCase();
+function copy(t){
+ const ok=()=>$('msg').textContent='Copié : '+t;
+ const old=()=>{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();
+  const r=document.execCommand('copy');a.remove();r?ok():$('msg').textContent='Copie bloquée. Sélectionnez : '+t};
+ navigator.clipboard?navigator.clipboard.writeText(t).then(ok,old):old();
+}
+function show(R,G,B){
+ const r=R/255,g=G/255,b=B/255,M=Math.max(r,g,b),m=Math.min(r,g,b),d=M-m,L=(M+m)/2;
+ const S=d?d/(1-Math.abs(2*L-1)):0,V=M,Sv=M?d/M:0,K=1-M;
+ let H=0;
+ if(d){
+  H=60*(M===r?(g-b)/d:M===g?(b-r)/d+2:(r-g)/d+4);
+  if(H<0)H+=360;
+ }
+ const cmy=v=>K===1?0:(1-v-K)/(1-K);
+ const C=cmy(r),Mg=cmy(g),Y=cmy(b),P=v=>Math.round(v*100),h=Math.round(H)%360;
+ const hex='#'+hx(R)+hx(G)+hx(B);
+ $('sw').style.background=hex;
+ $('vals').replaceChildren(...[['HEX',hex],['RGB',`rgb(${R}, ${G}, ${B})`],['HSL',`hsl(${h}, ${P(S)}%, ${P(L)}%)`],['HSV',`hsv(${h}, ${P(Sv)}%, ${P(V)}%)`],['CMJN',`cmyk(${P(C)}%, ${P(Mg)}%, ${P(Y)}%, ${P(K)}%)`]].map(([k,v])=>{
+  const e=document.createElement('div');e.className='row';e.innerHTML=`<b>${k}</b><span>${v}</span><button>Copier</button>`;
+  e.lastChild.onclick=()=>copy(v);return e}));
+}
+function pick(px,py){
+ const [R,G,B,A]=x.getImageData(px,py,1,1).data;
+ $('pos').textContent=`Pixel (${px} ; ${py})`+(A<255?`, transparence : ${A} ÷ 255 = ${n(A/255*100,1)} % d’opacité`:'');
+ show(R,G,B);
+}
+function palette(){
+ const d=x.getImageData(0,0,c.width,c.height).data,bins={};let tot=0;
+ for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;tot++;
+  const k=(d[i]>>5)+','+(d[i+1]>>5)+','+(d[i+2]>>5),o=bins[k]||(bins[k]=[0,0,0,0]);
+  o[0]++;o[1]+=d[i];o[2]+=d[i+1];o[3]+=d[i+2]}
+ const top=Object.values(bins).sort((a,b)=>b[0]-a[0]).slice(0,8);
+ $('pal').replaceChildren(...top.map(o=>{
+  const v=[1,2,3].map(i=>Math.round(o[i]/o[0])),h='#'+v.map(hx).join(''),e=document.createElement('button');
+  e.innerHTML=`<i style="background:${h}"></i>${h}<br>${n(o[0]/tot*100,1)} %`;
+  e.title=`${o[0]} pixels ÷ ${tot} × 100`;
+  e.onclick=()=>{$('pos').textContent=`Palette : ${o[0]} ÷ ${tot} × 100 = ${n(o[0]/tot*100,2)} % ; moyennes R ${o[1]}÷${o[0]}, V ${o[2]}÷${o[0]}, B ${o[3]}÷${o[0]}`;show(...v)};
+  return e}));
+ $('palinfo').textContent=`${tot} pixels analysés. Les teintes proches sont regroupées par tranches de 32 niveaux, puis moyennées.`;
+}
+function ready(){palette();pick(c.width>>1,c.height>>1)}
+function load(src,remote){
+ const i=new Image();if(remote)i.crossOrigin='anonymous';
+ $('msg').textContent='Chargement…';
+ i.onload=()=>{const k=Math.min(1,1200/Math.max(i.width,i.height));
+  c.width=Math.max(1,Math.round(i.width*k));c.height=Math.max(1,Math.round(i.height*k));
+  x.drawImage(i,0,0,c.width,c.height);ready();
+  $('msg').textContent=`Image chargée : ${c.width} × ${c.height} pixels. Cliquez dessus pour prélever.`};
+ i.onerror=()=>$('msg').textContent=remote?'Cette adresse est bloquée par la page ou le site. Copiez l’image (clic droit) puis collez-la ici, ou importez le fichier.':'Ce fichier n’est pas une image lisible.';
+ i.src=src;
+}
+function file(f){if(!f||!f.type.startsWith('image/'))return $('msg').textContent='Choisissez un fichier image.';
+ const r=new FileReader();r.onload=()=>load(r.result);r.readAsDataURL(f)}
+$('f').onchange=e=>file(e.target.files[0]);
+$('go').onclick=()=>{const u=$('u').value.trim();u?load(u,!u.startsWith('data:')):$('msg').textContent='Saisissez une adresse d’image.'};
+$('u').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
+addEventListener('paste',e=>{const it=[...e.clipboardData.items].find(i=>i.type.startsWith('image/'));if(it)file(it.getAsFile())});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();file(e.dataTransfer.files[0])});
+const lp=$('loupe'),z=lp.getContext('2d');
+function pixel(e){const b=c.getBoundingClientRect(),cl=(v,m)=>Math.max(0,Math.min(m-1,Math.floor(v)));
+ return [cl((e.clientX-b.left)*c.width/b.width,c.width),cl((e.clientY-b.top)*c.height/b.height,c.height)]}
+function zoom(e){const [px,py]=pixel(e);
+ z.imageSmoothingEnabled=false;z.clearRect(0,0,132,132);
+ z.drawImage(c,px-5,py-5,11,11,0,0,132,132);
+ z.strokeStyle='#000';z.lineWidth=3;z.strokeRect(60,60,12,12);
+ z.strokeStyle='#fff';z.lineWidth=1;z.strokeRect(60,60,12,12);
+ const touch=e.pointerType==='touch';
+ let left=e.clientX+(touch?-66:20),top=e.clientY+(touch?-170:20);
+ if(!touch&&left+132>innerWidth)left=e.clientX-152;
+ if(!touch&&top+132>innerHeight)top=e.clientY-152;
+ if(touch&&top<0)top=e.clientY+40;
+ lp.style.left=Math.max(0,Math.min(innerWidth-132,left))+'px';lp.style.top=top+'px';lp.style.display='block'}
+const hide=()=>lp.style.display='none';
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);zoom(e);pick(...pixel(e))};
+c.onpointermove=e=>{zoom(e);if(e.buttons)pick(...pixel(e))};
+c.onpointerup=e=>{if(e.pointerType==='touch')hide()};
+c.onpointerleave=c.onpointercancel=hide;
+addEventListener('scroll',hide);
+c.width=600;c.height=400;
+['#1F4E79','#2A9D8F','#E9C46A','#F4A261','#C8385A'].forEach((col,i)=>{x.fillStyle=col;x.fillRect(i*120,0,120,400)});
+ready();
+</script>
+</body>
+</html>
